@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Minhas Faturas</title>
+<style>
+:root{--bg:#fdf6f9;--card:#fff;--tx:#4a4458;--mu:#8d869b;--bd:#eadff0;--pk:#f7c6d9;--lv:#d9ccf3;--mt:#c5ebdc;--pe:#ffe3c9;--sk:#cfe6f7;--bad:#f3b6b6;--pt:env(safe-area-inset-top,0px);--pb:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#40303f;--card:#50404f;--tx:#fbf2f6;--mu:#d0bccb;--bd:#6a5668;--pk:#8c5d72;--lv:#6b5f92;--mt:#4e7969;--pe:#8a6c52;--sk:#53748e;--bad:#94545a}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.4 -apple-system,system-ui,"Segoe UI",sans-serif;padding:calc(var(--pt) + 12px) 14px calc(var(--pb) + 84px)}
+main{max-width:560px;margin:0 auto}
+h1{font-size:22px;margin:4px 0 12px}h2{font-size:16px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mu);margin:10px 0 4px}
+input,select{width:100%;font:inherit;color:var(--tx);background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:10px}
+button{font:inherit;color:var(--tx);border:0;border-radius:14px;padding:11px 14px;background:var(--lv);cursor:pointer}
+button.pri{background:var(--lv);width:100%;margin-top:14px;font-weight:600}
+button.sm{padding:6px 10px;font-size:13px;background:var(--pe)}
+.seg{display:flex;gap:6px}.seg button{flex:1;background:var(--bg);border:1px solid var(--bd);padding:9px 4px;font-size:14px}
+.seg button.on{background:var(--mt);border-color:transparent;font-weight:600}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border:0}.mu{color:var(--mu);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{padding:7px 12px;border-radius:99px;background:var(--bg);border:1px solid var(--bd);cursor:pointer;font-size:14px}.chip.on{background:var(--sk);border-color:transparent}
+.pr{display:flex;gap:8px;align-items:center;margin:6px 0}.pr span{flex:0 0 38%}
+.big{font-size:20px;font-weight:700}.pos{color:#3f9b7a}.neg{color:#c0627a}
+.ok{background:var(--mt)}.err{background:var(--bad)}
+.box{border-radius:14px;padding:10px 12px;margin-top:10px;font-size:14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px 12px calc(var(--pb) + 8px);background:var(--card);border-top:1px solid var(--bd)}
+nav button{flex:1;background:transparent}nav button.on{background:var(--pk);font-weight:600}
+.hide{display:none}textarea{width:100%;height:90px;font:12px monospace;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:8px}
+</style></head><body><main>
+<div id="app"></div></main>
+<nav id="nav"></nav>
+<script>
+var KEY="faturas_v1",S,tab="lancar",form;
+function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+if(!S||!S.people)S={people:[{id:"eu",n:"Eu"},{id:"pai",n:"Pai"},{id:"mae",n:"Mãe"},{id:"mariana",n:"Mariana"},{id:"emily",n:"Emily"}],banks:["Nubank","Banco do Brasil"],entries:[],totals:{}};
+S.month=S.month||mk(new Date());S.paid=S.paid||{}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function mk(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
+function resetForm(){form={kind:"compra",desc:"",value:"",bank:S.banks[0],mode:"um",one:S.people[0].id,eq:{},cu:{}}}
+function brl(c){return (c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
+function cents(v){return Math.round(parseFloat(String(v).replace(",","."))*100)||0}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function pname(id){var p=S.people.filter(function(x){return x.id===id})[0];return p?p.n:"?"}
+function monthLabel(m){var a=m.split("-");return new Date(a[0],a[1]-1,1).toLocaleDateString("pt-BR",{month:"long",year:"numeric"})}
+function shift(n){var a=S.month.split("-");S.month=mk(new Date(a[0],a[1]-1+n,1));save();render()}
+function monthSel(){return '<div class="row" style="border:0"><button class="sm" onclick="shift(-1)">‹</button><b>'+monthLabel(S.month)+'</b><button class="sm" onclick="shift(1)">›</button></div>'}
+function shares(){var t=cents(form.value),r={};
+if(form.mode==="um")r[form.one]=t;
+else if(form.mode==="eq"){var ids=S.people.map(function(p){return p.id}).filter(function(i){return form.eq[i]});
+if(ids.length){var b=Math.floor(t/ids.length),x=t-b*ids.length;ids.forEach(function(i,k){r[i]=b+(k<x?1:0)})}}
+else S.people.forEach(function(p){var v=cents(form.cu[p.id]);if(v)r[p.id]=v});return r}
+function add(){form.value=document.getElementById("fv").value;form.desc=document.getElementById("fd").value;
+var t=cents(form.value),sh=shares(),sum=0,k;for(k in sh)sum+=sh[k];
+if(t<=0)return msg("Informe o valor.");
+if(!Object.keys(sh).length)return msg("Escolha de quem é.");
+if(sum!==t)return msg("A soma das partes ("+brl(sum)+") difere do valor ("+brl(t)+").");
+S.entries.push({id:Date.now(),m:S.month,kind:form.kind,desc:form.desc,bank:form.bank,total:t,sh:sh});
+save();var kd=form.kind,bk=form.bank;resetForm();form.kind=kd;form.bank=bk;render();msg("Lançado!",1)}
+function msg(t,ok){var e=document.getElementById("msg");if(e){e.className="box "+(ok?"ok":"err");e.textContent=t}}
+var pdel=null;
+function del(id){if(pdel!==id){pdel=id;render();return}pdel=null;S.entries=S.entries.filter(function(e){return e.id!==id});save();render()}
+function setF(k,v){syncF();form[k]=v;render()}
+function syncF(){var a=document.getElementById("fv"),b=document.getElementById("fd");if(a)form.value=a.value;if(b)form.desc=b.value;
+document.querySelectorAll("[data-cu]").forEach(function(i){form.cu[i.dataset.cu]=i.value})}
+function tog(i){syncF();form.eq[i]=!form.eq[i];render()}
+function viewLancar(){var h=monthSel()+'<div class="card"><div class="seg">'+
+[["compra","Compra"],["desc","Desconto/reembolso"]].map(function(x){return '<button class="'+(form.kind===x[0]?"on":"")+'" onclick="setF(\'kind\',\''+x[0]+'\')">'+x[1]+'</button>'}).join("")+'</div>'+
+'<label>Valor (R$)</label><input id="fv" inputmode="decimal" placeholder="0,00" value="'+esc(form.value)+'">'+
+'<label>Descrição (opcional)</label><input id="fd" value="'+esc(form.desc)+'">'+
+'<label>Banco</label><select onchange="setF(\'bank\',this.value)">'+S.banks.map(function(b){return '<option'+(b===form.bank?" selected":"")+'>'+esc(b)+'</option>'}).join("")+'</select>'+
+'<label>'+(form.kind==="desc"?"De quem é o desconto?":"De quem é?")+'</label><div class="seg">'+
+[["um","Uma pessoa"],["eq","Igual"],["cu","Valores"]].map(function(x){return '<button class="'+(form.mode===x[0]?"on":"")+'" onclick="setF(\'mode\',\''+x[0]+'\')">'+x[1]+'</button>'}).join("")+'</div><div style="margin-top:10px">';
+if(form.mode==="um")h+='<select onchange="form.one=this.value">'+S.people.map(function(p){return '<option value="'+p.id+'"'+(p.id===form.one?" selected":"")+'>'+esc(p.n)+'</option>'}).join("")+'</select>';
+else if(form.mode==="eq")h+='<div class="chips">'+S.people.map(function(p){return '<span class="chip'+(form.eq[p.id]?" on":"")+'" onclick="tog(\''+p.id+'\')">'+esc(p.n)+'</span>'}).join("")+'</div>';
+else h+=S.people.map(function(p){return '<div class="pr"><span>'+esc(p.n)+'</span><input data-cu="'+p.id+'" inputmode="decimal" placeholder="0,00" value="'+esc(form.cu[p.id]||"")+'"></div>'}).join("");
+h+='</div><button class="pri" onclick="syncF();add()">Adicionar</button><div id="msg"></div></div>';
+var list=S.entries.filter(function(e){return e.m===S.month}).reverse();
+h+='<h2>Lançamentos do mês</h2><div class="card">'+(list.length?list.map(function(e){return '<div class="row"><div><b class="'+(e.kind==="desc"?"pos":"")+'">'+(e.kind==="desc"?"− ":"")+brl(e.total)+'</b> <span class="mu">'+esc(e.bank)+(e.desc?" · "+esc(e.desc):"")+'</span><div class="mu">'+Object.keys(e.sh).map(function(i){return esc(pname(i))+" "+brl(e.sh[i])}).join(" · ")+'</div></div><button class="sm" onclick="del('+e.id+')"'+(pdel===e.id?' style="background:var(--bad)">Apagar?':'>✕')+'</button></div>'}).join(""):'<span class="mu">Nada lançado ainda.</span>')+'</div>';
+return h}
+function viewResumo(){var m=S.month,es=S.entries.filter(function(e){return e.m===m}),pt={},bt={},tot=0;
+S.people.forEach(function(p){pt[p.id]=0});S.banks.forEach(function(b){bt[b]=0});
+es.forEach(function(e){var s=e.kind==="desc"?-1:1;bt[e.bank]=(bt[e.bank]||0)+s*e.total;tot+=s*e.total;for(var i in e.sh)pt[i]=(pt[i]||0)+s*e.sh[i]});
+var h=monthSel()+'<div class="card"><b>Quanto cada um deve</b>'+S.people.map(function(p){return personRow(p,pt[p.id]||0)}).join("")+'<div class="row"><b>Soma das pessoas</b><b>'+brl(tot)+'</b></div><div class="row"><span>Ainda a receber</span><b>'+brl(S.people.reduce(function(a,p){return a+Math.max(0,(pt[p.id]||0)-paid(m,p.id))},0))+'</b></div></div>';
+var ft=0;h+='<div class="card"><b>Conferência com as faturas</b><div class="mu">Informe o total de cada fatura fechada.</div>';
+S.banks.forEach(function(b){var v=S.totals[m+"|"+b];ft+=v||0;h+='<div class="pr"><span>'+esc(b)+'<div class="mu">lançado '+brl(bt[b]||0)+'</div></span><input inputmode="decimal" placeholder="0,00" value="'+(v?(v/100).toFixed(2).replace(".",","):"")+'" onchange="setT(\''+esc(b).replace(/'/g,"\\'")+'\',this.value)"></div>'});
+var d=ft-tot,any=ft>0;
+h+='<div class="row"><span>Soma das faturas</span><b>'+brl(ft)+'</b></div>';
+h+=any?'<div class="box '+(d===0?"ok":"err")+'">'+(d===0?"✓ Tudo confere!":"Diferença de "+brl(Math.abs(d))+(d>0?": faltam lançamentos.":": há lançamentos a mais."))+'</div>':"";
+return h+'</div>'}
+function payOf(m,i){S.pays=S.pays||{};return S.pays[m+"|"+i]||[]}
+function paid(m,i){return payOf(m,i).reduce(function(a,x){return a+x.v},0)}
+function addPay(i,all,owed){var m=S.month,v=all?owed-paid(m,i):cents(document.getElementById("pv_"+i).value);if(v<=0)return;var l=payOf(m,i).slice();l.push({id:Date.now(),v:v,t:all?"total":"parcial"});S.pays[m+"|"+i]=l;save();render()}
+function delPay(i,id){S.pays[S.month+"|"+i]=payOf(S.month,i).filter(function(x){return x.id!==id});save();render()}
+function personRow(p,owed){var m=S.month,pd=paid(m,p.id),rest=owed-pd,pays=payOf(m,p.id);
+var st=owed<=0&&!pd?"":pd<=0?["Pendente","--pe"]:rest<=0?["Pago total","--mt"]:["Pago parcial","--sk"];
+return '<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="row" style="border:0;padding:0"><span>'+esc(p.n)+(st?' <span class="chip on" style="background:var('+st[1]+');cursor:default;font-size:12px;padding:2px 9px">'+st[0]+'</span>':"")+'</span><span class="big">'+brl(owed)+'</span></div>'+
+(pd?'<div class="mu">pago '+brl(pd)+' · '+(rest>0?'falta '+brl(rest):rest<0?'a mais '+brl(-rest):'quitado')+'</div>':"")+
+pays.map(function(x){return '<div class="row" style="padding:3px 0;border:0"><span class="mu">'+(x.t==="total"?"Total":"Parcial")+': '+brl(x.v)+'</span><button class="sm" onclick="delPay(\''+p.id+'\','+x.id+')">✕</button></div>'}).join("")+
+(owed>0?'<div class="pr"><input id="pv_'+p.id+'" inputmode="decimal" placeholder="valor pago"><button class="sm" onclick="addPay(\''+p.id+'\',0,'+owed+')">Parcial</button>'+(rest>0?'<button class="sm" style="background:var(--mt)" onclick="addPay(\''+p.id+'\',1,'+owed+')">Pagou tudo</button>':"")+'</div>':"")+'</div>'}
+function setT(b,v){S.totals[S.month+"|"+b]=cents(v);save();render()}
+function viewAjustes(){return '<div class="card"><b>Pessoas</b>'+S.people.map(function(p){return '<div class="row"><span>'+esc(p.n)+'</span><button class="sm" onclick="rmP(\''+p.id+'\')">remover</button></div>'}).join("")+
+'<div class="pr"><input id="np" placeholder="Nova pessoa"><button onclick="addP()">+</button></div></div>'+
+'<div class="card"><b>Bancos</b>'+S.banks.map(function(b,i){return '<div class="row"><span>'+esc(b)+'</span><button class="sm" onclick="rmB('+i+')">remover</button></div>'}).join("")+
+'<div class="pr"><input id="nb" placeholder="Novo banco"><button onclick="addB()">+</button></div></div>'+
+'<div class="card"><b>Backup</b><div class="mu">Os dados ficam só neste navegador. Copie o backup de vez em quando.</div><textarea id="bk"></textarea><div class="pr"><button onclick="exp()">Gerar backup</button><button onclick="imp()">Restaurar</button></div></div>'}
+function addP(){var v=document.getElementById("np").value.trim();if(!v)return;S.people.push({id:"p"+Date.now(),n:v});save();resetForm();render()}
+function rmP(id){if(S.entries.some(function(e){return id in e.sh}))return alert("Essa pessoa tem lançamentos e não pode ser removida.");S.people=S.people.filter(function(p){return p.id!==id});save();resetForm();render()}
+function addB(){var v=document.getElementById("nb").value.trim();if(!v||S.banks.indexOf(v)>-1)return;S.banks.push(v);save();render()}
+function rmB(i){var b=S.banks[i];if(S.entries.some(function(e){return e.bank===b}))return alert("Esse banco tem lançamentos e não pode ser removido.");S.banks.splice(i,1);save();resetForm();render()}
+function exp(){var t=document.getElementById("bk");t.value=JSON.stringify(S);t.select();try{navigator.clipboard.writeText(t.value)}catch(e){}}
+function imp(){try{var o=JSON.parse(document.getElementById("bk").value);if(!o.people||!o.entries)throw 0;S=o;S.paid=S.paid||{};save();resetForm();render();alert("Restaurado!")}catch(e){alert("Backup inválido.")}}
+function toast(t){var e=document.getElementById("toast");if(!e){e=document.createElement("div");e.id="toast";e.style.cssText="position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 78px);background:var(--mt);color:var(--tx);padding:12px;border-radius:14px;text-align:center;z-index:9";document.body.appendChild(e)}e.textContent=t;e.style.display="block";setTimeout(function(){e.style.display="none"},3000)}
+window.alert=toast;
+function go(t){tab=t;pdel=null;render()}
+function render(){var v=tab==="lancar"?viewLancar():tab==="resumo"?viewResumo():viewAjustes();
+document.getElementById("app").innerHTML='<h1>'+{lancar:"Novo lançamento",resumo:"Resumo",ajustes:"Ajustes"}[tab]+'</h1>'+v;
+document.getElementById("nav").innerHTML=[["lancar","➕ Lançar"],["resumo","📊 Resumo"],["ajustes","⚙️ Ajustes"]].map(function(x){return '<button class="'+(tab===x[0]?"on":"")+'" onclick="go(\''+x[0]+'\')">'+x[1]+'</button>'}).join("")}
+load();resetForm();render();
+</script></body></html>

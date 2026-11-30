@@ -41,7 +41,7 @@ if(!S||!S.people)S={people:[{id:"eu",n:"Eu"},{id:"pai",n:"Pai"},{id:"mae",n:"Mã
 S.month=S.month||mk(new Date());S.paid=S.paid||{}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function mk(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
-function resetForm(){form={kind:"compra",desc:"",value:"",bank:S.banks[0],mode:"um",one:S.people[0].id,eq:{},cu:{}}}
+function resetForm(){form={kind:"compra",desc:"",value:"",bank:S.banks[0],mode:"um",one:S.people[0].id,eq:{},cu:{},inst:false,cur:"",n:""}}
 function brl(c){return (c/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
 function cents(v){return Math.round(parseFloat(String(v).replace(",","."))*100)||0}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -59,19 +59,22 @@ var t=cents(form.value),sh=shares(),sum=0,k;for(k in sh)sum+=sh[k];
 if(t<=0)return msg("Informe o valor.");
 if(!Object.keys(sh).length)return msg("Escolha de quem é.");
 if(sum!==t)return msg("A soma das partes ("+brl(sum)+") difere do valor ("+brl(t)+").");
-S.entries.push({id:Date.now(),m:S.month,kind:form.kind,desc:form.desc,bank:form.bank,total:t,sh:sh});
+var ins=null;if(form.inst){var cu=parseInt(form.cur,10),nn=parseInt(form.n,10);if(!(cu>=1&&nn>=2&&cu<=nn))return msg("Informe a parcela atual e o total (ex.: 4 de 5).");ins={cur:cu,n:nn}}
+S.entries.push({id:Date.now(),m:S.month,kind:form.kind,desc:form.desc,bank:form.bank,total:t,sh:sh,inst:ins});
 save();var kd=form.kind,bk=form.bank;resetForm();form.kind=kd;form.bank=bk;render();msg("Lançado!",1)}
 function msg(t,ok){var e=document.getElementById("msg");if(e){e.className="box "+(ok?"ok":"err");e.textContent=t}}
+function ym(m){var a=m.split("-");return a[0]*12+(+a[1]-1)}
+function monthEntries(m){var r=[];S.entries.forEach(function(e){if(e.inst){var k=ym(m)-ym(e.m),c=e.inst.cur+k;if(k>=0&&c<=e.inst.n){var o=Object.assign({},e);o.pc=c;r.push(o)}}else if(e.m===m)r.push(e)});return r}
 var pdel=null;
 function del(id){if(pdel!==id){pdel=id;render();return}pdel=null;S.entries=S.entries.filter(function(e){return e.id!==id});save();render()}
 function setF(k,v){syncF();form[k]=v;render()}
-function syncF(){var a=document.getElementById("fv"),b=document.getElementById("fd");if(a)form.value=a.value;if(b)form.desc=b.value;
+function syncF(){var a=document.getElementById("fv"),b=document.getElementById("fd");if(a)form.value=a.value;if(b)form.desc=b.value;var c=document.getElementById("fc"),d=document.getElementById("fn");if(c)form.cur=c.value;if(d)form.n=d.value;
 document.querySelectorAll("[data-cu]").forEach(function(i){form.cu[i.dataset.cu]=i.value})}
 function tog(i){syncF();form.eq[i]=!form.eq[i];render()}
 function viewLancar(){var h=monthSel()+'<div class="card"><div class="seg">'+
 [["compra","Compra"],["desc","Desconto/reembolso"]].map(function(x){return '<button class="'+(form.kind===x[0]?"on":"")+'" onclick="setF(\'kind\',\''+x[0]+'\')">'+x[1]+'</button>'}).join("")+'</div>'+
 '<label>Valor (R$)</label><input id="fv" inputmode="decimal" placeholder="0,00" value="'+esc(form.value)+'">'+
-'<label>Descrição (opcional)</label><input id="fd" value="'+esc(form.desc)+'">'+
+'<label>Descrição (opcional)</label><input id="fd" value="'+esc(form.desc)+'">'+'<label>Pagamento</label><div class="seg"><button class="'+(form.inst?"":"on")+'" onclick="setF(\'inst\',false)">À vista</button><button class="'+(form.inst?"on":"")+'" onclick="setF(\'inst\',true)">Parcelado</button></div>'+(form.inst?'<div class="pr"><span style="flex:1">Parcela atual<input id="fc" inputmode="numeric" placeholder="4" value="'+esc(form.cur)+'"></span><span style="flex:1">De quantas<input id="fn" inputmode="numeric" placeholder="5" value="'+esc(form.n)+'"></span></div><div class="mu">O valor acima é o de cada parcela. As próximas entram sozinhas nos meses seguintes.</div>':"")+
 '<label>Banco</label><select onchange="setF(\'bank\',this.value)">'+S.banks.map(function(b){return '<option'+(b===form.bank?" selected":"")+'>'+esc(b)+'</option>'}).join("")+'</select>'+
 '<label>'+(form.kind==="desc"?"De quem é o desconto?":"De quem é?")+'</label><div class="seg">'+
 [["um","Uma pessoa"],["eq","Igual"],["cu","Valores"]].map(function(x){return '<button class="'+(form.mode===x[0]?"on":"")+'" onclick="setF(\'mode\',\''+x[0]+'\')">'+x[1]+'</button>'}).join("")+'</div><div style="margin-top:10px">';
@@ -79,10 +82,10 @@ if(form.mode==="um")h+='<select onchange="form.one=this.value">'+S.people.map(fu
 else if(form.mode==="eq")h+='<div class="chips">'+S.people.map(function(p){return '<span class="chip'+(form.eq[p.id]?" on":"")+'" onclick="tog(\''+p.id+'\')">'+esc(p.n)+'</span>'}).join("")+'</div>';
 else h+=S.people.map(function(p){return '<div class="pr"><span>'+esc(p.n)+'</span><input data-cu="'+p.id+'" inputmode="decimal" placeholder="0,00" value="'+esc(form.cu[p.id]||"")+'"></div>'}).join("");
 h+='</div><button class="pri" onclick="syncF();add()">Adicionar</button><div id="msg"></div></div>';
-var list=S.entries.filter(function(e){return e.m===S.month}).reverse();
-h+='<h2>Lançamentos do mês</h2><div class="card">'+(list.length?list.map(function(e){return '<div class="row"><div><b class="'+(e.kind==="desc"?"pos":"")+'">'+(e.kind==="desc"?"− ":"")+brl(e.total)+'</b> <span class="mu">'+esc(e.bank)+(e.desc?" · "+esc(e.desc):"")+'</span><div class="mu">'+Object.keys(e.sh).map(function(i){return esc(pname(i))+" "+brl(e.sh[i])}).join(" · ")+'</div></div><button class="sm" onclick="del('+e.id+')"'+(pdel===e.id?' style="background:var(--bad)">Apagar?':'>✕')+'</button></div>'}).join(""):'<span class="mu">Nada lançado ainda.</span>')+'</div>';
+var list=monthEntries(S.month).reverse();
+h+='<h2>Lançamentos do mês</h2><div class="card">'+(list.length?list.map(function(e){return '<div class="row"><div><b class="'+(e.kind==="desc"?"pos":"")+'">'+(e.kind==="desc"?"− ":"")+brl(e.total)+'</b> <span class="mu">'+esc(e.bank)+(e.desc?" · "+esc(e.desc):"")+(e.inst?" · parcela "+e.pc+"/"+e.inst.n:"")+'</span><div class="mu">'+Object.keys(e.sh).map(function(i){return esc(pname(i))+" "+brl(e.sh[i])}).join(" · ")+'</div></div><button class="sm" onclick="del('+e.id+')"'+(pdel===e.id?' style="background:var(--bad)">Apagar'+(e.inst?' todas as parcelas':'')+'?':'>✕')+'</button></div>'}).join(""):'<span class="mu">Nada lançado ainda.</span>')+'</div>';
 return h}
-function viewResumo(){var m=S.month,es=S.entries.filter(function(e){return e.m===m}),pt={},bt={},tot=0;
+function viewResumo(){var m=S.month,es=monthEntries(m),pt={},bt={},tot=0;
 S.people.forEach(function(p){pt[p.id]=0});S.banks.forEach(function(b){bt[b]=0});
 es.forEach(function(e){var s=e.kind==="desc"?-1:1;bt[e.bank]=(bt[e.bank]||0)+s*e.total;tot+=s*e.total;for(var i in e.sh)pt[i]=(pt[i]||0)+s*e.sh[i]});
 var h=monthSel()+'<div class="card"><b>Quanto cada um deve</b>'+S.people.map(function(p){return personRow(p,pt[p.id]||0)}).join("")+'<div class="row"><b>Soma das pessoas</b><b>'+brl(tot)+'</b></div><div class="row"><span>Ainda a receber</span><b>'+brl(S.people.reduce(function(a,p){return a+Math.max(0,(pt[p.id]||0)-paid(m,p.id))},0))+'</b></div></div>';

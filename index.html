@@ -65,10 +65,11 @@ save();var kd=form.kind,bk=form.bank;resetForm();form.kind=kd;form.bank=bk;rende
 function msg(t,ok){var e=document.getElementById("msg");if(e){e.className="box "+(ok?"ok":"err");e.textContent=t}}
 function ym(m){var a=m.split("-");return a[0]*12+(+a[1]-1)}
 function monthEntries(m){var r=[];S.entries.forEach(function(e){if(e.inst){var k=ym(m)-ym(e.m),c=e.inst.cur+k;if(k>=0&&c<=e.inst.n){var o=Object.assign({},e);o.pc=c;r.push(o)}}else if(e.m===m)r.push(e)});return r}
+function setOne(v){form.one=v}
 var pdel=null;
 function del(id){if(pdel!==id){pdel=id;render();return}pdel=null;S.entries=S.entries.filter(function(e){return e.id!==id});save();render()}
 function setF(k,v){syncF();form[k]=v;render()}
-function syncF(){var a=document.getElementById("fv"),b=document.getElementById("fd");if(a)form.value=a.value;if(b)form.desc=b.value;var c=document.getElementById("fc"),d=document.getElementById("fn");if(c)form.cur=c.value;if(d)form.n=d.value;
+function syncF(){var a=document.getElementById("fv"),b=document.getElementById("fd");if(a)form.value=a.value;if(b)form.desc=b.value;var c=document.getElementById("fc"),d=document.getElementById("fn");if(c)form.cur=c.value;if(d)form.n=d.value;var o=document.getElementById("fo");if(o)form.one=o.value;
 document.querySelectorAll("[data-cu]").forEach(function(i){form.cu[i.dataset.cu]=i.value})}
 function tog(i){syncF();form.eq[i]=!form.eq[i];render()}
 function viewLancar(){var h=monthSel()+'<div class="card"><div class="seg">'+
@@ -78,7 +79,7 @@ function viewLancar(){var h=monthSel()+'<div class="card"><div class="seg">'+
 '<label>Banco</label><select onchange="setF(\'bank\',this.value)">'+S.banks.map(function(b){return '<option'+(b===form.bank?" selected":"")+'>'+esc(b)+'</option>'}).join("")+'</select>'+
 '<label>'+(form.kind==="desc"?"De quem é o desconto?":"De quem é?")+'</label><div class="seg">'+
 [["um","Uma pessoa"],["eq","Igual"],["cu","Valores"]].map(function(x){return '<button class="'+(form.mode===x[0]?"on":"")+'" onclick="setF(\'mode\',\''+x[0]+'\')">'+x[1]+'</button>'}).join("")+'</div><div style="margin-top:10px">';
-if(form.mode==="um")h+='<select onchange="form.one=this.value">'+S.people.map(function(p){return '<option value="'+p.id+'"'+(p.id===form.one?" selected":"")+'>'+esc(p.n)+'</option>'}).join("")+'</select>';
+if(form.mode==="um")h+='<select id="fo" onchange="setOne(this.value)">'+S.people.map(function(p){return '<option value="'+p.id+'"'+(p.id===form.one?" selected":"")+'>'+esc(p.n)+'</option>'}).join("")+'</select>';
 else if(form.mode==="eq")h+='<div class="chips">'+S.people.map(function(p){return '<span class="chip'+(form.eq[p.id]?" on":"")+'" onclick="tog(\''+p.id+'\')">'+esc(p.n)+'</span>'}).join("")+'</div>';
 else h+=S.people.map(function(p){return '<div class="pr"><span>'+esc(p.n)+'</span><input data-cu="'+p.id+'" inputmode="decimal" placeholder="0,00" value="'+esc(form.cu[p.id]||"")+'"></div>'}).join("");
 h+='</div><button class="pri" onclick="syncF();add()">Adicionar</button><div id="msg"></div></div>';

@@ -91,10 +91,10 @@ S.people.forEach(function(p){pt[p.id]=0});S.banks.forEach(function(b){bt[b]=0});
 es.forEach(function(e){var s=e.kind==="desc"?-1:1;bt[e.bank]=(bt[e.bank]||0)+s*e.total;tot+=s*e.total;for(var i in e.sh)pt[i]=(pt[i]||0)+s*e.sh[i]});
 var h=monthSel()+'<div class="card"><b>Quanto cada um deve</b>'+S.people.map(function(p){return personRow(p,pt[p.id]||0)}).join("")+'<div class="row"><b>Soma das pessoas</b><b>'+brl(tot)+'</b></div><div class="row"><span>Ainda a receber</span><b>'+brl(S.people.reduce(function(a,p){return a+Math.max(0,(pt[p.id]||0)-paid(m,p.id))},0))+'</b></div></div>';
 var ft=0;h+='<div class="card"><b>Conferência com as faturas</b><div class="mu">Informe o total de cada fatura fechada.</div>';
-S.banks.forEach(function(b){var v=S.totals[m+"|"+b];ft+=v||0;h+='<div class="pr"><span>'+esc(b)+'<div class="mu">lançado '+brl(bt[b]||0)+'</div></span><input inputmode="decimal" placeholder="0,00" value="'+(v?(v/100).toFixed(2).replace(".",","):"")+'" onchange="setT(\''+esc(b).replace(/'/g,"\\'")+'\',this.value)"></div>'});
+S.banks.forEach(function(b){var v=S.totals[m+"|"+b];ft+=v||0;h+='<div class="pr"><span>'+esc(b)+'<div class="mu">lançado '+brl(bt[b]||0)+(v?(v===(bt[b]||0)?' ✓':' · dif. '+brl(v-(bt[b]||0))):'')+'</div></span><input inputmode="decimal" placeholder="0,00" value="'+(v?(v/100).toFixed(2).replace(".",","):"")+'" onchange="setT(\''+esc(b).replace(/'/g,"\\'")+'\',this.value)"></div>'});
 var d=ft-tot,any=ft>0;
 h+='<div class="row"><span>Soma das faturas</span><b>'+brl(ft)+'</b></div>';
-h+=any?'<div class="box '+(d===0?"ok":"err")+'">'+(d===0?"✓ Tudo confere!":"Diferença de "+brl(Math.abs(d))+(d>0?": faltam lançamentos.":": há lançamentos a mais."))+'</div>':"";
+h+=any?'<div class="box '+(d===0?"ok":"err")+'">'+(d===0?"✓ Tudo confere!":d>0?"As faturas somam "+brl(d)+" a mais do que os lançamentos. Pode ser juros, IOF, tarifa ou algo ainda não lançado.":"Os lançamentos somam "+brl(-d)+" a mais do que as faturas. Pode ser lançamento repetido, estorno ou desconto não lançado.")+'</div>':"";
 return h+'</div>'}
 function payOf(m,i){S.pays=S.pays||{};return S.pays[m+"|"+i]||[]}
 function paid(m,i){return payOf(m,i).reduce(function(a,x){return a+x.v},0)}
